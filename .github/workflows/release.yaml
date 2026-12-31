@@ -1,0 +1,94 @@
+name: '🚀 Release Plugin'
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Check version consistency (tag vs build.yaml vs Directory.Build.props)
+        id: version
+        run: |-
+          set -euo pipefail
+          yaml_version=$(sed -n 's/^version:[[:space:]]*"\([^"]*\)".*/\1/p' build.yaml)
+          props_version=$(sed -n 's:.*<Version>\([^<]*\)</Version>.*:\1:p' Directory.Build.props)
+          tag_version="${GITHUB_REF_NAME#v}"
+          case "${tag_version}" in
+            *.*.*.*) ;;
+            *.*.*) tag_version="${tag_version}.0" ;;
+            *)
+              echo "::error::Tag '${GITHUB_REF_NAME}' is not vX.Y.Z or vX.Y.Z.W"
+              exit 1
+              ;;
+          esac
+          echo "tag:                       ${GITHUB_REF_NAME} -> ${tag_version}"
+          echo "build.yaml version:        ${yaml_version}"
+          echo "Directory.Build.props:     ${props_version}"
+          if [ -z "${yaml_version}" ] || [ -z "${props_version}" ]; then
+            echo "::error::Could not read version from build.yaml and/or Directory.Build.props"
+            exit 1
+          fi
+          if [ "${yaml_version}" != "${props_version}" ]; then
+            echo "::error::Version mismatch: build.yaml (${yaml_version}) != Directory.Build.props (${props_version}). Bump both to the same X.Y.Z.0."
+            exit 1
+          fi
+          if [ "${tag_version}" != "${yaml_version}" ]; then
+            echo "::error::Tag version (${tag_version}) != build.yaml/Directory.Build.props version (${yaml_version}). Tag the commit whose versions were bumped."
+            exit 1
+          fi
+          echo "version=${yaml_version}" >> "${GITHUB_OUTPUT}"
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Build
+        run: dotnet build -c Release --no-restore
+
+      - name: Test
+        run: dotnet test -c Release --no-build --no-restore
+
+      - name: Package plugin (JPRM)
+        uses: oddstr13/jellyfin-plugin-repository-manager@9497a0a499416cc572ed2e07a391d9f943a37b4d # v1.1.1
+        id: jprm
+        with:
+          dotnet-target: "net10.0"
+          version: "${{ steps.version.outputs.version }}"
+
+      - name: Generate checksums
+        run: |-
+          cd artifacts
+          for file in ./*.zip; do
+            md5sum "${file#./}" > "${file%.zip}.md5"
+            sha256sum "${file#./}" > "${file%.zip}.sha256"
+          done
+          ls -l
+
+      - name: Create GitHub Release / upload assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |-
+          set -euo pipefail
+          assets=(artifacts/*.zip artifacts/*.md5 artifacts/*.sha256)
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" "${assets[@]}" --clobber
+          else
+            gh release create "${GITHUB_REF_NAME}" "${assets[@]}" \
+              --title "${GITHUB_REF_NAME}" \
+              --generate-notes
+          fi

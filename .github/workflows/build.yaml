@@ -1,0 +1,77 @@
+name: '🏗️ Build & Test Plugin'
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - '**/*.md'
+  pull_request:
+    branches:
+      - main
+    paths-ignore:
+      - '**/*.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Check version consistency (build.yaml vs Directory.Build.props)
+        id: version
+        run: |-
+          set -euo pipefail
+          yaml_version=$(sed -n 's/^version:[[:space:]]*"\([^"]*\)".*/\1/p' build.yaml)
+          props_version=$(sed -n 's:.*<Version>\([^<]*\)</Version>.*:\1:p' Directory.Build.props)
+          echo "build.yaml version:        ${yaml_version}"
+          echo "Directory.Build.props:     ${props_version}"
+          if [ -z "${yaml_version}" ] || [ -z "${props_version}" ]; then
+            echo "::error::Could not read version from build.yaml and/or Directory.Build.props"
+            exit 1
+          fi
+          if [ "${yaml_version}" != "${props_version}" ]; then
+            echo "::error::Version mismatch: build.yaml (${yaml_version}) != Directory.Build.props (${props_version}). Bump both to the same X.Y.Z.0."
+            exit 1
+          fi
+          echo "version=${yaml_version}" >> "${GITHUB_OUTPUT}"
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Build
+        run: dotnet build -c Release --no-restore
+
+      - name: Test
+        run: dotnet test -c Release --no-build --no-restore
+
+      - name: Package plugin (JPRM)
+        uses: oddstr13/jellyfin-plugin-repository-manager@9497a0a499416cc572ed2e07a391d9f943a37b4d # v1.1.1
+        id: jprm
+        with:
+          dotnet-target: "net10.0"
+          version: "${{ steps.version.outputs.version }}"
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: metadata-language-${{ steps.version.outputs.version }}
+          retention-days: 30
+          if-no-files-found: error
+          path: ${{ steps.jprm.outputs.artifact }}

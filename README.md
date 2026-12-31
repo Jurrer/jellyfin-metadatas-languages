@@ -22,19 +22,17 @@ Designed for multi-language households — for example, keeping Polish movies an
 
 ## Installation
 
-1. Build the plugin in Release mode:
+1. Download the plugin zip from the [latest GitHub Release](https://github.com/Jurrer/jellyfin-plugin-metadata-language/releases), and unzip its contents into your Jellyfin plugins directory (target folder below, create it if it does not exist).
+
+   To build from source instead:
 
    ```bash
    dotnet build -c Release
    ```
 
-2. Copy the compiled DLL into your Jellyfin plugins directory:
+   Copy `Jellyfin.Plugin.MetadataLanguage/bin/Release/net10.0/Jellyfin.Plugin.MetadataLanguage.dll`.
 
-   ```text
-   Jellyfin.Plugin.MetadataLanguage/bin/Release/net10.0/Jellyfin.Plugin.MetadataLanguage.dll
-   ```
-
-   Target folder (create it if it does not exist):
+2. Target folder (create it if it does not exist):
 
    ```text
    <jellyfin-config>/plugins/MetadataLanguage/
@@ -106,6 +104,22 @@ Build and run the unit test suite (requires .NET 10 SDK):
 dotnet build -c Release
 dotnet test
 ```
+
+### Release
+
+CI (`.github/workflows/build.yaml`) runs on every push/pull request to `main`: it verifies that the version in `build.yaml` matches `Directory.Build.props`, then builds, tests (181 tests), packages the plugin with JPRM, and uploads the zip as a workflow artifact.
+
+To cut a release:
+
+1. Bump **both** `Directory.Build.props` (`Version`/`AssemblyVersion`/`FileVersion`) and `build.yaml` (`version`, plus `changelog`) to the same four-part version, e.g. `1.1.0.0`. CI fails if they disagree.
+2. Commit, then tag and push the tag (three-part tags are padded with `.0`):
+
+   ```bash
+   git tag v1.1.0
+   git push origin v1.1.0
+   ```
+
+3. `.github/workflows/release.yaml` re-checks tag ↔ `build.yaml` ↔ `Directory.Build.props`, rebuilds, retests, packages, and creates a GitHub Release containing the plugin zip plus `.md5`/`.sha256` checksums. Re-pushing an existing tag replaces the release assets.
 
 ## License
 
