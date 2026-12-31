@@ -1,0 +1,17 @@
+---
+name: "Metadata Language"
+guid: "56f604b2-49e1-45b2-b865-78137ffbfa8b"
+version: "1.0.0.0"
+targetAbi: "12.0.0.0"
+framework: "net10.0"
+overview: "Control metadata language per item based on original language for multi-language households"
+description: >
+  Automatically sets each movie and series metadata language based on its original language.
+  Keep selected languages (for example, Polish) in their original language while displaying
+  the rest of your library in a default language (for example, English).
+category: "Metadata"
+owner: "Jurrer"
+artifacts:
+- "Jellyfin.Plugin.MetadataLanguage.dll"
+changelog: >
+  Initial release.

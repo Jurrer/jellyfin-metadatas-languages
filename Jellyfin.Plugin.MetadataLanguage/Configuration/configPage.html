@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Metadata Language</title>
+</head>
+<body>
+    <div id="MetadataLanguageConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-select,emby-checkbox">
+        <style>
+            .ml-picker-row {
+                display: flex;
+                gap: 0.75em;
+                align-items: flex-end;
+            }
+            .ml-picker-row .selectContainer {
+                flex: 1;
+                margin-bottom: 0;
+            }
+            .ml-chips {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 0.5em;
+                margin-top: 0.75em;
+                margin-bottom: 1.5em;
+                min-height: 2em;
+            }
+            .ml-chip {
+                display: inline-flex;
+                align-items: center;
+                gap: 0.5em;
+                padding: 0.35em 0.75em;
+                border-radius: 999px;
+                background: rgba(0, 164, 220, 0.18);
+                border: 1px solid rgba(0, 164, 220, 0.45);
+                font-size: 0.92em;
+            }
+            .ml-chip-remove {
+                background: none;
+                border: none;
+                color: inherit;
+                cursor: pointer;
+                font-size: 1.1em;
+                line-height: 1;
+                padding: 0 0.15em;
+                opacity: 0.8;
+            }
+            .ml-chip-remove:hover {
+                opacity: 1;
+            }
+            .ml-empty-hint {
+                opacity: 0.7;
+                font-style: italic;
+                align-self: center;
+            }
+            .ml-actions {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 0.75em;
+                margin-top: 1.5em;
+            }
+            .ml-actions button {
+                flex: 1;
+                min-width: 12em;
+            }
+            .ml-status {
+                margin-top: 1em;
+                font-size: 0.92em;
+                opacity: 0.85;
+            }
+            .ml-libraries-section {
+                margin-bottom: 1.5em;
+            }
+            .ml-libraries-section .checkboxListLabel {
+                margin-bottom: 0.5em;
+            }
+            .ml-libraries-list {
+                padding: 0.6em 1em;
+                border-radius: 4px;
+            }
+            .ml-library-item {
+                margin: 0.35em 0;
+            }
+            .ml-library-type {
+                opacity: 0.7;
+                font-size: 0.9em;
+                margin-left: 0.35em;
+            }
+        </style>
+        <div data-role="content">
+            <div class="content-primary">
+                <form id="MetadataLanguageConfigForm">
+                    <div class="sectionTitleContainer flex align-items-center">
+                        <h2 class="sectionTitle">Metadata Language</h2>
+                    </div>
+                    <p>
+                        Keep selected languages in their original metadata language and display all other movies and series in your default language. Until you add at least one language below, the plugin does not modify any item.
+                    </p>
+
+                    <div class="ml-libraries-section">
+                        <h3 class="checkboxListLabel">Libraries</h3>
+                        <div id="LibrariesList" class="checkboxList paperList ml-libraries-list"></div>
+                        <div class="fieldDescription">
+                            Select which libraries this plugin should manage. No libraries are selected by default &mdash; items will not be modified until at least one library is selected.
+                        </div>
+                    </div>
+
+                    <div class="selectContainer">
+                        <label class="selectLabel" for="DefaultLanguage">Default metadata language</label>
+                        <select is="emby-select" id="DefaultLanguage" name="DefaultLanguage" class="emby-select-withcolor emby-select"></select>
+                        <div class="fieldDescription">
+                            Fallback language for movies and series whose original language is not in the list below (e.g. English). Only used when at least one language is kept below.
+                        </div>
+                    </div>
+
+                    <div class="ml-picker-row">
+                        <div class="selectContainer">
+                            <label class="selectLabel" for="OriginalLanguagePicker">Keep original language for</label>
+                            <select is="emby-select" id="OriginalLanguagePicker" class="emby-select-withcolor emby-select"></select>
+                        </div>
+                        <button is="emby-button" type="button" id="AddOriginalLanguageBtn" class="raised emby-button">
+                            <span>Add</span>
+                        </button>
+                    </div>
+                    <div class="fieldDescription">
+                        Movies and series originally in these languages will keep their original metadata language (e.g. Polish).
+                    </div>
+                    <div id="SelectedLanguagesList" class="ml-chips"></div>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="ApplyOnItemUpdate" name="ApplyOnItemUpdate" type="checkbox" is="emby-checkbox" />
+                            <span>Apply automatically when items are added or updated</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">
+                            Automatically sets metadata language and refreshes newly scanned movies and series once their original language is known. When a TV series changes language, Jellyfin refreshes the series along with all its seasons and episodes, which can take time on large TV libraries.
+                        </div>
+                    </div>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="RefreshImages" name="RefreshImages" type="checkbox" is="emby-checkbox" />
+                            <span>Refresh images when language changes</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">
+                            Also replace posters and logos with ones matching the new metadata language.
+                        </div>
+                    </div>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="SkipLockedItems" name="SkipLockedItems" type="checkbox" is="emby-checkbox" />
+                            <span>Skip items with locked metadata</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">
+                            Leave items untouched if full metadata locking is enabled on them. If unchecked, Jellyfin still will not run metadata providers on locked items themselves until unlocked (unlocked seasons and episodes of a locked series will still refresh). Language-change refreshes replace all other unlocked fields from your providers, so use per-field locks (Locked Fields) to protect individual fields.
+                        </div>
+                    </div>
+
+                    <div class="ml-actions">
+                        <button is="emby-button" type="submit" class="raised button-submit emby-button">
+                            <span>Save</span>
+                        </button>
+                        <button is="emby-button" type="button" id="SaveAndApplyBtn" class="raised emby-button">
+                            <span>Save &amp; Apply to Library Now</span>
+                        </button>
+                        <button is="emby-button" type="button" id="ClearOverridesBtn" class="raised emby-button">
+                            <span>Clear Overrides in Library</span>
+                        </button>
+                    </div>
+                    <div id="ApplyStatusMessage" class="ml-status" aria-live="polite"></div>
+                </form>
+            </div>
+        </div>
+        <script type="text/javascript">
+            (function () {
+                const pluginUniqueId = '56f604b2-49e1-45b2-b865-78137ffbfa8b';
+                const scheduledTaskKey = 'ApplyMetadataLanguage';
+                const clearOverridesTaskKey = 'ClearMetadataLanguageOverrides';
+
+                const page = document.querySelector('#MetadataLanguageConfigPage');
+                const form = page.querySelector('#MetadataLanguageConfigForm');
+                const librariesList = page.querySelector('#LibrariesList');
+                const defaultLanguageSelect = page.querySelector('#DefaultLanguage');
+                const pickerSelect = page.querySelector('#OriginalLanguagePicker');
+                const addBtn = page.querySelector('#AddOriginalLanguageBtn');
+                const chipsContainer = page.querySelector('#SelectedLanguagesList');
+                const applyOnUpdateCheckbox = page.querySelector('#ApplyOnItemUpdate');
+                const refreshImagesCheckbox = page.querySelector('#RefreshImages');
+                const skipLockedCheckbox = page.querySelector('#SkipLockedItems');
+                const saveAndApplyBtn = page.querySelector('#SaveAndApplyBtn');
+                const clearOverridesBtn = page.querySelector('#ClearOverridesBtn');
+                const saveBtn = form.querySelector('button[type="submit"]');
+                const statusMessage = page.querySelector('#ApplyStatusMessage');
+
+                let cultureMap = {};
+                let selectedLanguages = [];
+                let settingsLoaded = false;
+                let loadGeneration = 0;
+                let actionInFlight = false;
+
+                function setSaveControlsEnabled(enabled) {
+                    if (saveBtn) {
+                        saveBtn.disabled = !enabled;
+                    }
+                    saveAndApplyBtn.disabled = !enabled;
+                    if (clearOverridesBtn) {
+                        clearOverridesBtn.disabled = !enabled;
+                    }
+                    addBtn.disabled = !enabled;
+                }
+
+                function normalizeLibraryId(id) {
+                    return (id || '').replace(/-/g, '').trim().toLowerCase();
+                }
+
+                function getSupportedCollectionTypeLabel(collectionType) {
+                    const normalized = (collectionType || '').toString().trim().toLowerCase();
+                    if (normalized === 'movies') {
+                        return 'Movies';
+                    }
+                    if (normalized === 'tvshows') {
+                        return 'Shows';
+                    }
+                    if (normalized === 'mixed' || normalized === '') {
+                        return 'Mixed';
+                    }
+                    return null;
+                }
+
+                function populateLibraries(virtualFolders, enabledLibraries) {
+                    librariesList.innerHTML = '';
+
+                    const enabledSet = {};
+                    (enabledLibraries || []).forEach(function (id) {
+                        const normalized = normalizeLibraryId(id);
+                        if (normalized) {
+                            enabledSet[normalized] = true;
+                        }
+                    });
+
+                    const libraries = (virtualFolders || [])
+                        .map(function (folder) {
+                            const id = (folder.ItemId || '').trim();
+                            const typeLabel = getSupportedCollectionTypeLabel(folder.CollectionType);
+                            if (!id || !typeLabel) {
+                                return null;
+                            }
+                            return {
+                                id: id,
+                                name: folder.Name || id,
+                                typeLabel: typeLabel
+                            };
+                        })
+                        .filter(function (lib) {
+                            return lib !== null;
+                        });
+
+                    libraries.sort(function (a, b) {
+                        return a.name.localeCompare(b.name);
+                    });
+
+                    if (libraries.length === 0) {
+                        const hint = document.createElement('span');
+                        hint.className = 'ml-empty-hint';
+                        hint.textContent = 'No compatible libraries (Movies, Shows, or Mixed) found.';
+                        librariesList.appendChild(hint);
+                        return;
+                    }
+
+                    libraries.forEach(function (lib) {
+                        const item = document.createElement('div');
+                        item.className = 'ml-library-item';
+                        item.innerHTML =
+                            '<label class="emby-checkbox-label">' +
+                                '<input type="checkbox" is="emby-checkbox" class="ml-library-checkbox" />' +
+                                '<span class="ml-library-label-text"></span>' +
+                            '</label>';
+
+                        const checkbox = item.querySelector('.ml-library-checkbox');
+                        checkbox.value = lib.id;
+                        checkbox.checked = enabledSet[normalizeLibraryId(lib.id)] === true;
+
+                        const labelText = item.querySelector('.ml-library-label-text');
+                        labelText.textContent = lib.name;
+
+                        const typeSpan = document.createElement('span');
+                        typeSpan.className = 'ml-library-type';
+                        typeSpan.textContent = '(' + lib.typeLabel + ')';
+                        labelText.appendChild(typeSpan);
+
+                        librariesList.appendChild(item);
+                    });
+                }
+
+                function getSelectedLibraryIds() {
+                    const checked = librariesList.querySelectorAll('input.ml-library-checkbox:checked');
+                    const ids = [];
+                    checked.forEach(function (checkbox) {
+                        if (checkbox.value) {
+                            ids.push(checkbox.value);
+                        }
+                    });
+                    return ids;
+                }
+
+                function formatCultureLabel(code) {
+                    const normalized = (code || '').trim().toLowerCase();
+                    const displayName = cultureMap[normalized];
+                    return displayName ? (displayName + ' (' + normalized + ')') : normalized;
+                }
+
+                function populateCultureSelects(cultures) {
+                    cultureMap = {};
+                    const seen = {};
+                    const items = [];
+
+                    (cultures || []).forEach(function (culture) {
+                        const code = (culture.TwoLetterISOLanguageName || '').trim().toLowerCase();
+                        if (!code || seen[code]) {
+                            return;
+                        }
+                        seen[code] = true;
+                        const label = culture.DisplayName || culture.Name || code;
+                        cultureMap[code] = label;
+                        items.push({ code: code, label: label });
+                    });
+
+                    items.sort(function (a, b) {
+                        return a.label.localeCompare(b.label);
+                    });
+
+                    defaultLanguageSelect.innerHTML = '';
+                    const inheritOption = document.createElement('option');
+                    inheritOption.value = '';
+                    inheritOption.textContent = 'Use library / server default';
+                    defaultLanguageSelect.appendChild(inheritOption);
+
+                    pickerSelect.innerHTML = '';
+                    const placeholderOption = document.createElement('option');
+                    placeholderOption.value = '';
+                    placeholderOption.textContent = 'Select a language to add...';
+                    pickerSelect.appendChild(placeholderOption);
+
+                    items.forEach(function (item) {
+                        const text = item.label + ' (' + item.code + ')';
+
+                        const defaultOpt = document.createElement('option');
+                        defaultOpt.value = item.code;
+                        defaultOpt.textContent = text;
+                        defaultLanguageSelect.appendChild(defaultOpt);
+
+                        // "Keep original language" matching is by base language, so only
+                        // offer base codes there; regional variants remain available above
+                        // as the default preferred metadata language.
+                        if (item.code.indexOf('-') === -1 && item.code.indexOf('_') === -1) {
+                            const pickerOpt = document.createElement('option');
+                            pickerOpt.value = item.code;
+                            pickerOpt.textContent = text;
+                            pickerSelect.appendChild(pickerOpt);
+                        }
+                    });
+                }
+
+                function renderChips() {
+                    chipsContainer.innerHTML = '';
+
+                    if (selectedLanguages.length === 0) {
+                        const hint = document.createElement('span');
+                        hint.className = 'ml-empty-hint';
+                        hint.textContent = 'No languages selected \u2014 the plugin will not change any metadata.';
+                        chipsContainer.appendChild(hint);
+                        return;
+                    }
+
+                    selectedLanguages.forEach(function (code) {
+                        const chip = document.createElement('span');
+                        chip.className = 'ml-chip';
+
+                        const label = document.createElement('span');
+                        label.textContent = formatCultureLabel(code);
+                        chip.appendChild(label);
+
+                        const removeBtn = document.createElement('button');
+                        removeBtn.type = 'button';
+                        removeBtn.className = 'ml-chip-remove';
+                        removeBtn.setAttribute('aria-label', 'Remove ' + formatCultureLabel(code));
+                        removeBtn.textContent = '\u00d7';
+                        removeBtn.addEventListener('click', function () {
+                            selectedLanguages = selectedLanguages.filter(function (c) {
+                                return c !== code;
+                            });
+                            renderChips();
+                        });
+
+                        chip.appendChild(removeBtn);
+                        chipsContainer.appendChild(chip);
+                    });
+                }
+
+                function saveConfig() {
+                    return ApiClient.getPluginConfiguration(pluginUniqueId).then(function (config) {
+                        config.EnabledLibraries = getSelectedLibraryIds();
+                        config.DefaultLanguage = defaultLanguageSelect.value || '';
+                        config.OriginalLanguages = selectedLanguages.slice();
+                        config.ApplyOnItemUpdate = applyOnUpdateCheckbox.checked;
+                        config.RefreshImages = refreshImagesCheckbox.checked;
+                        config.SkipLockedItems = skipLockedCheckbox.checked;
+                        return ApiClient.updatePluginConfiguration(pluginUniqueId, config);
+                    });
+                }
+
+                function triggerScheduledTask(taskKey) {
+                    return ApiClient.getJSON(ApiClient.getUrl('ScheduledTasks')).then(function (tasks) {
+                        const task = (tasks || []).find(function (t) {
+                            return t.Key === taskKey;
+                        });
+                        if (!task) {
+                            throw new Error('Scheduled task not found. Restart Jellyfin if the plugin was just installed.');
+                        }
+                        return ApiClient.ajax({
+                            type: 'POST',
+                            url: ApiClient.getUrl('ScheduledTasks/Running/' + task.Id)
+                        });
+                    });
+                }
+
+                function triggerApplyTask() {
+                    return triggerScheduledTask(scheduledTaskKey);
+                }
+
+                function triggerClearOverridesTask() {
+                    return triggerScheduledTask(clearOverridesTaskKey);
+                }
+
+                addBtn.addEventListener('click', function () {
+                    const code = (pickerSelect.value || '').trim().toLowerCase();
+                    if (!code) {
+                        return;
+                    }
+                    if (selectedLanguages.indexOf(code) === -1) {
+                        selectedLanguages.push(code);
+                        selectedLanguages.sort(function (a, b) {
+                            return formatCultureLabel(a).localeCompare(formatCultureLabel(b));
+                        });
+                        renderChips();
+                    }
+                    pickerSelect.value = '';
+                });
+
+                page.addEventListener('pageshow', function () {
+                    const generation = ++loadGeneration;
+                    settingsLoaded = false;
+                    actionInFlight = false;
+                    setSaveControlsEnabled(false);
+                    statusMessage.textContent = '';
+                    Dashboard.showLoadingMsg();
+
+                    Promise.all([
+                        ApiClient.getJSON(ApiClient.getUrl('Localization/Cultures')),
+                        ApiClient.getJSON(ApiClient.getUrl('Library/VirtualFolders')),
+                        ApiClient.getPluginConfiguration(pluginUniqueId)
+                    ]).then(function (results) {
+                        if (generation !== loadGeneration) {
+                            return;
+                        }
+                        const cultures = results[0];
+                        const virtualFolders = results[1];
+                        const config = results[2];
+
+                        populateCultureSelects(cultures);
+                        populateLibraries(virtualFolders, config.EnabledLibraries || []);
+
+                        const configuredDefault = (config.DefaultLanguage || '').trim().toLowerCase();
+                        if (configuredDefault && !cultureMap[configuredDefault]) {
+                            const customOpt = document.createElement('option');
+                            customOpt.value = configuredDefault;
+                            customOpt.textContent = configuredDefault;
+                            defaultLanguageSelect.appendChild(customOpt);
+                        }
+                        defaultLanguageSelect.value = configuredDefault;
+
+                        const seen = {};
+                        selectedLanguages = (config.OriginalLanguages || [])
+                            .map(function (c) { return (c || '').trim().toLowerCase().replace(/_/g, '-').split('-')[0]; })
+                            .filter(function (c) {
+                                if (!c || seen[c]) {
+                                    return false;
+                                }
+                                seen[c] = true;
+                                return true;
+                            });
+                        selectedLanguages.sort(function (a, b) {
+                            return formatCultureLabel(a).localeCompare(formatCultureLabel(b));
+                        });
+                        renderChips();
+
+                        applyOnUpdateCheckbox.checked = config.ApplyOnItemUpdate !== false;
+                        refreshImagesCheckbox.checked = Boolean(config.RefreshImages);
+                        skipLockedCheckbox.checked = config.SkipLockedItems !== false;
+
+                        settingsLoaded = true;
+                        setSaveControlsEnabled(true);
+                        Dashboard.hideLoadingMsg();
+                    }).catch(function () {
+                        if (generation !== loadGeneration) {
+                            return;
+                        }
+                        settingsLoaded = false;
+                        setSaveControlsEnabled(false);
+                        Dashboard.hideLoadingMsg();
+                        statusMessage.textContent = 'Failed to load plugin settings. Reload the page to try again.';
+                    });
+                });
+
+                form.addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    if (!settingsLoaded || actionInFlight) {
+                        return false;
+                    }
+                    const generation = loadGeneration;
+                    actionInFlight = true;
+                    setSaveControlsEnabled(false);
+                    statusMessage.textContent = '';
+                    Dashboard.showLoadingMsg();
+
+                    saveConfig().then(function (result) {
+                        if (generation !== loadGeneration) {
+                            return;
+                        }
+                        Dashboard.processPluginConfigurationUpdateResult(result);
+                    }).catch(function () {
+                        if (generation !== loadGeneration) {
+                            return;
+                        }
+                        Dashboard.hideLoadingMsg();
+                        statusMessage.textContent = 'Failed to save plugin settings.';
+                    }).finally(function () {
+                        if (generation === loadGeneration) {
+                            actionInFlight = false;
+                            if (settingsLoaded) {
+                                setSaveControlsEnabled(true);
+                            }
+                        }
+                    });
+
+                    return false;
+                });
+
+                saveAndApplyBtn.addEventListener('click', function () {
+                    if (!settingsLoaded || actionInFlight) {
+                        return;
+                    }
+                    const generation = loadGeneration;
+                    actionInFlight = true;
+                    setSaveControlsEnabled(false);
+                    statusMessage.textContent = '';
+                    Dashboard.showLoadingMsg();
+
+                    const selectedLibraries = getSelectedLibraryIds();
+
+                    saveConfig()
+                        .then(function () {
+                            if (generation !== loadGeneration) {
+                                return null;
+                            }
+                            if (selectedLibraries.length === 0) {
+                                Dashboard.hideLoadingMsg();
+                                statusMessage.textContent = 'Settings saved. Select at least one library to apply metadata language rules.';
+                                return null;
+                            }
+
+                            if (selectedLanguages.length === 0) {
+                                Dashboard.hideLoadingMsg();
+                                statusMessage.textContent = 'Settings saved. Add at least one language to keep original language for before applying metadata language rules.';
+                                return null;
+                            }
+                            return triggerApplyTask().then(function () {
+                                if (generation !== loadGeneration) {
+                                    return;
+                                }
+                                Dashboard.hideLoadingMsg();
+                                statusMessage.textContent = 'Settings saved and library update started. You can monitor progress under Dashboard \u2192 Scheduled Tasks.';
+                            });
+                        })
+                        .catch(function (err) {
+                            if (generation !== loadGeneration) {
+                                return;
+                            }
+                            Dashboard.hideLoadingMsg();
+                            statusMessage.textContent = (err && err.message) ? err.message : 'Failed to start library update task.';
+                        }).finally(function () {
+                            if (generation === loadGeneration) {
+                                actionInFlight = false;
+                                if (settingsLoaded) {
+                                    setSaveControlsEnabled(true);
+                                }
+                            }
+                        });
+                });
+
+                if (clearOverridesBtn) {
+                    clearOverridesBtn.addEventListener('click', function () {
+                        if (!settingsLoaded || actionInFlight) {
+                            return;
+                        }
+                        const confirmed = window.confirm(
+                            'This will save your current settings and clear all explicit per-item preferred metadata language overrides (including manually set ones) on movies and series in the selected libraries, so they inherit the library or server default. Affected items will be refreshed. Continue?');
+                        if (!confirmed) {
+                            return;
+                        }
+                        const generation = loadGeneration;
+                        actionInFlight = true;
+                        setSaveControlsEnabled(false);
+                        statusMessage.textContent = '';
+                        Dashboard.showLoadingMsg();
+
+                        const selectedLibraries = getSelectedLibraryIds();
+
+                        saveConfig()
+                            .then(function () {
+                                if (generation !== loadGeneration) {
+                                    return null;
+                                }
+                                if (selectedLibraries.length === 0) {
+                                    Dashboard.hideLoadingMsg();
+                                    statusMessage.textContent = 'Settings saved. Select at least one library to clear metadata language overrides.';
+                                    return null;
+                                }
+                                return triggerClearOverridesTask().then(function () {
+                                    if (generation !== loadGeneration) {
+                                        return;
+                                    }
+                                    Dashboard.hideLoadingMsg();
+                                    statusMessage.textContent = 'Settings saved and clearing metadata language overrides started. You can monitor progress under Dashboard \u2192 Scheduled Tasks.';
+                                });
+                            })
+                            .catch(function (err) {
+                                if (generation !== loadGeneration) {
+                                    return;
+                                }
+                                Dashboard.hideLoadingMsg();
+                                statusMessage.textContent = (err && err.message) ? err.message : 'Failed to start clearing metadata language overrides.';
+                            }).finally(function () {
+                                if (generation === loadGeneration) {
+                                    actionInFlight = false;
+                                    if (settingsLoaded) {
+                                        setSaveControlsEnabled(true);
+                                    }
+                                }
+                            });
+                    });
+                }
+            })();
+        </script>
+    </div>
+</body>
+</html>

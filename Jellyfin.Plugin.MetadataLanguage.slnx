@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Jellyfin.Plugin.MetadataLanguage/Jellyfin.Plugin.MetadataLanguage.csproj" />
+  <Project Path="Jellyfin.Plugin.MetadataLanguage.Tests/Jellyfin.Plugin.MetadataLanguage.Tests.csproj" />
+</Solution>
