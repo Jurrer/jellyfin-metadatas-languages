@@ -22,23 +22,35 @@ Designed for multi-language households — for example, keeping Polish movies an
 
 ## Installation
 
-1. Download the plugin zip from the [latest GitHub Release](https://github.com/Jurrer/jellyfin-plugin-metadata-language/releases), and unzip its contents into your Jellyfin plugins directory (target folder below, create it if it does not exist).
+### Recommended: Jellyfin plugin repository
 
-   To build from source instead:
+Add this plugin's repository once, then install (and receive updates) from Jellyfin itself:
 
-   ```bash
-   dotnet build -c Release
-   ```
+1. Open **Dashboard → Plugins → Repositories** and add a repository:
+   - **Name:** `Metadata Language` (any name works)
+   - **Repository URL:** `https://raw.githubusercontent.com/Jurrer/jellyfin-metadatas-languages/main/manifest.json`
+2. Go to **Dashboard → Plugins → Catalog**, find **Metadata Language**, and click **Install**.
+3. Restart Jellyfin, then configure it under **Dashboard → Plugins → Metadata Language** (see [Configuration](#configuration) below).
 
-   Copy `Jellyfin.Plugin.MetadataLanguage/bin/Release/net10.0/Jellyfin.Plugin.MetadataLanguage.dll`.
+New releases are added to the same repository automatically, so updates appear in **Dashboard → Plugins → Catalog** — no manual re-download needed.
 
-2. Target folder (create it if it does not exist):
+### Alternative: manual zip install
+
+1. Download the plugin zip from the [latest GitHub Release](https://github.com/Jurrer/jellyfin-metadatas-languages/releases), and unzip its contents into the target folder below (create it if it does not exist):
 
    ```text
    <jellyfin-config>/plugins/MetadataLanguage/
    ```
 
-3. Restart Jellyfin.
+2. Restart Jellyfin.
+
+### Alternative: build from source
+
+```bash
+dotnet build -c Release
+```
+
+Copy `Jellyfin.Plugin.MetadataLanguage/bin/Release/net10.0/Jellyfin.Plugin.MetadataLanguage.dll` into `<jellyfin-config>/plugins/MetadataLanguage/` (create it if it does not exist), then restart Jellyfin.
 
 ## Configuration
 
@@ -119,7 +131,7 @@ To cut a release:
    git push origin v1.1.0
    ```
 
-3. `.github/workflows/release.yaml` re-checks tag ↔ `build.yaml` ↔ `Directory.Build.props`, rebuilds, retests, packages, and creates a GitHub Release containing the plugin zip plus `.md5`/`.sha256` checksums. Re-pushing an existing tag replaces the release assets.
+3. `.github/workflows/release.yaml` re-checks tag ↔ `build.yaml` ↔ `Directory.Build.props`, rebuilds, retests, packages, and creates a GitHub Release containing the plugin zip plus `.md5`/`.sha256` checksums. Re-pushing an existing tag replaces the release assets. Afterwards it updates `manifest.json` (the Jellyfin plugin repository manifest served from `main`) with the new version's download URL and MD5 checksum and commits it back to `main`, so repository installs pick the release up automatically — don't edit `manifest.json` by hand for a release.
 
 ## License
 

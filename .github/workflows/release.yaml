@@ -92,3 +92,22 @@ jobs:
               --title "${GITHUB_REF_NAME}" \
               --generate-notes
           fi
+
+      # Runs last, after the assets exist, so manifest.json on main never
+      # points Jellyfin at a zip that has not been uploaded yet.
+      - name: Update plugin repository manifest
+        run: |-
+          set -euo pipefail
+          python3 .github/scripts/update_manifest.py \
+            --zip artifacts/*.zip \
+            --tag "${GITHUB_REF_NAME}" \
+            --repository "${{ github.repository }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add manifest.json
+          if git diff --cached --quiet; then
+            echo "manifest.json unchanged, nothing to commit."
+            exit 0
+          fi
+          git commit -m "Update plugin manifest for ${GITHUB_REF_NAME}"
+          git push "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:main
